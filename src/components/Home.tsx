@@ -36,12 +36,12 @@ const TIME_SLOTS = [
   { label: "17:00 - 18:30", key: "17:00" },
 ];
 
-// Current month info
-const now = new Date();
-const currentYear = now.getFullYear();
-const currentMonth = now.getMonth(); // 0-indexed
-const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-const firstDayOfWeek = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // 0=Mon
+// Current month info — use fixed year/month to avoid hydration mismatch
+// (Date() differs between server and client render)
+const FIXED_YEAR = 2026;
+const FIXED_MONTH = 6; // July (0-indexed)
+const daysInMonth = new Date(FIXED_YEAR, FIXED_MONTH + 1, 0).getDate();
+const firstDayOfWeek = (new Date(FIXED_YEAR, FIXED_MONTH, 1).getDay() + 6) % 7; // 0=Mon
 
 function getOrdinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -50,7 +50,7 @@ function getOrdinal(n: number): string {
 }
 
 function getDayLabel(day: number): string {
-  return `${getOrdinal(day)} of ${MONTHS[currentMonth]}`;
+  return `${getOrdinal(day)} of ${MONTHS[FIXED_MONTH]}`;
 }
 
 function isWeekend(day: number): boolean {
@@ -60,11 +60,17 @@ function isWeekend(day: number): boolean {
 
 function generateMockData(): MonthConfig {
   const data: MonthConfig = {};
+  // Use a deterministic seed to avoid hydration mismatch from Math.random()
+  let seed = 42;
+  const nextRand = () => {
+    seed = (seed * 16807 + 0) % 2147483647;
+    return seed / 2147483647;
+  };
   for (let day = 1; day <= daysInMonth; day++) {
     data[day] = {};
     if (!isWeekend(day)) {
       for (const slot of TIME_SLOTS) {
-        data[day][slot.key] = { booked: Math.floor(Math.random() * (SEATS_PER_SLOT + 1)) };
+        data[day][slot.key] = { booked: Math.floor(nextRand() * (SEATS_PER_SLOT + 1)) };
       }
     }
   }
@@ -199,7 +205,7 @@ export default function Home() {
       {/* Left: Calendar */}
       <Box sx={{ flex: 1 }}>
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
-          {MONTHS[currentMonth]} {currentYear}
+          {MONTHS[FIXED_MONTH]} {FIXED_YEAR}
         </Typography>
 
         {/* Weekday headers */}
@@ -262,9 +268,9 @@ export default function Home() {
                       flexDirection: "column",
                       overflow: "hidden",
                       cursor: (weekend || isFull) ? "default" : "pointer",
-                      border: 1,
+                      border: 1.5,
                       borderColor: borderColor,
-                      borderRadius: 1.5,
+                      borderRadius: 2,
                       opacity: (weekend || isFull) ? 0.4 : 1,
                       transition: "all 0.15s",
                       "&:hover": (weekend || isFull)
@@ -369,11 +375,11 @@ export default function Home() {
                           flexDirection: "column",
                           overflow: "hidden",
                           cursor: seatsLeft > 0 ? "pointer" : "default",
-                          border: 2,
+                          border: 1.5,
                           borderColor: isSlotSelected
                             ? "#1565C0"
                             : getSlotColor(seatsLeft),
-                          borderRadius: 1.5,
+                          borderRadius: 2,
                           opacity: seatsLeft <= 0 ? 0.5 : 1,
                           transition: "all 0.15s",
                           "&:hover":
